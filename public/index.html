@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Blog con immagini</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .post { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+    img { max-width: 200px; }
+  </style>
+</head>
+<body>
+  <h1>📝 Blog con immagini</h1>
+
+  <!-- Form per creare utente -->
+  <h2>👤 Aggiungi Utente</h2>
+  <form id="userForm">
+    <input type="text" name="nome" placeholder="Nome utente" required><br><br>
+    <input type="email" name="email" placeholder="Email" required><br><br>
+    <button type="submit">Crea Utente</button>
+  </form>
+
+  <hr>
+
+  <!-- Form per creare post -->
+  <h2>📝 Pubblica un Post</h2>
+  <form id="postForm">
+    <input type="text" name="titolo" placeholder="Titolo del post" required><br><br>
+    <textarea name="contenuto" placeholder="Contenuto del post" required></textarea><br><br>
+    <select name="autoreId" id="autoreSelect" required>
+      <option value="">Seleziona un autore</option>
+    </select><br><br>
+    <input type="file" name="immagine" accept="image/*"><br><br>
+    <button type="submit">Pubblica Post</button>
+  </form>
+
+  <hr>
+
+  <!-- Form per aggiungere commento -->
+  <h2>💬 Aggiungi Commento</h2>
+  <form id="commentForm">
+    <select name="postId" id="postSelect" required>
+      <option value="">Seleziona un post</option>
+    </select><br><br>
+    <input type="text" name="autore" placeholder="Il tuo nome" required><br><br>
+    <textarea name="testo" placeholder="Scrivi il tuo commento" required></textarea><br><br>
+    <button type="submit">Aggiungi Commento</button>
+  </form>
+
+  <hr>
+
+  <h2>Posts pubblicati</h2>
+  <button id="loadWithCommentsBtn">🔄 Carica Post con Commenti</button><br><br>
+  <button id="deleteSelectedBtn" style="margin-bottom: 10px;" disabled>🗑️ Elimina Selezionati</button>
+  <div id="postsList"></div>
+
+  <script>
+    // Carica utenti per popolare il dropdown
+    async function loadUsers() {
+      try {
+        const res = await fetch('/api/users');
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const users = await res.json();
+        console.log('Utenti caricati:', users);
+        const select = document.getElementById('autoreSelect');
+        select.innerHTML = '<option value="">Seleziona un autore</option>';
+        users.forEach(u => {
+          select.innerHTML += `<option value="${u._id}">${u.nome}</option>`;
+        });
+      } catch (error) {
+        console.error('Errore nel caricamento utenti:', error);
+        alert('Errore nel caricamento utenti. Controlla la console per dettagli.');
+      }
+    }
+
+    // Carica e popola il dropdown dei post (per il modulo commenti)
+    async function loadPostsForCommentForm() {
+      try {
+        const res = await fetch('/api/contents');
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const posts = await res.json();
+        const select = document.getElementById('postSelect');
+        select.innerHTML = '<option value="">Seleziona un post</option>';
+        posts.forEach(p => {
+          select.innerHTML += `<option value="${p._id}">${p.titolo}</option>`;
+        });
+      } catch (error) {
+        console.error('Errore nel caricamento post per commenti:', error);
+      }
+    }
+
+    // Carica e mostra i post
+    async function loadPosts() {
+      try {
+        const res = await fetch('/api/contents');
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const posts = await res.json();
+        const list = document.getElementById('postsList');
+        list.innerHTML = '';
+        posts.forEach(p => {
+          list.innerHTML += `
+            <div class="post">
+              <input type="checkbox" class="post-checkbox" data-id="${p._id}"> ✅
+              <h3>${p.titolo}</h3>
+              <p>${p.contenuto}</p>
+              <small>Autore: ${p.autoreId ? p.autoreId.nome : 'Sconosciuto'}</small><br>
+              ${p.immagineUrl ? `<img src="${p.immagineUrl}" alt="Immagine del post">` : ''}
+            </div>
+          `;
+        });
+
+        // Aggiungi evento alle checkbox
+        document.querySelectorAll('.post-checkbox').forEach(checkbox => {
+          checkbox.addEventListener('change', toggleDeleteButton);
+        });
+      } catch (error) {
+        console.error('Errore nel caricamento post:', error);
+        alert('Errore nel caricamento post. Controlla la console per dettagli.');
+      }
+    }
+
+    // Abilita/disabilita pulsante Elimina
+    function toggleDeleteButton() {
+      const selected = document.querySelectorAll('.post-checkbox:checked');
+      document.getElementById('deleteSelectedBtn').disabled = selected.length === 0;
+    }
+
+    // Elimina i post selezionati
+    document.getElementById('deleteSelectedBtn').addEventListener('click', async () => {
+      const selected = document.querySelectorAll('.post-checkbox:checked');
+      if (selected.length === 0) return;
+
+      if (!confirm(`Sei sicuro di voler eliminare ${selected.length} post?`)) return;
+
+      for (const checkbox of selected) {
+        const id = checkbox.dataset.id;
+        try {
+          const res = await fetch(`/api/contents/${id}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error(`Errore nell'eliminazione del post ${id}`);
+        } catch (error) {
+          console.error('Errore nella cancellazione:', error);
+          alert('Errore durante l’eliminazione di uno o più post.');
+          return;
+        }
+      }
+
+      alert('✅ Post eliminati!');
+      loadPosts(); // Ricarica la lista
+      loadPostsForCommentForm(); // Ricarica il dropdown dei post
+    });
+
+    // Gestisci invio form commento
+    document.getElementById('commentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const commentData = Object.fromEntries(formData);
+      try {
+        const res = await fetch('/api/comments', { // Assicurati che la rotta esista
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(commentData)
+        });
+        if (res.ok) {
+          alert('✅ Commento aggiunto!');
+          e.target.reset();
+        } else {
+          alert('❌ Errore nell’aggiunta del commento');
+        }
+      } catch (error) {
+        console.error('Errore nella richiesta commento:', error);
+        alert('Errore di rete durante l’aggiunta del commento.');
+      }
+    });
+
+    // Gestisci invio form utente
+    document.getElementById('userForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const userData = Object.fromEntries(formData);
+      try {
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(userData)
+        });
+        if (res.ok) {
+          alert('✅ Utente creato!');
+          e.target.reset();
+          loadUsers();
+        } else {
+          alert('❌ Errore nella creazione utente');
+        }
+      } catch (error) {
+        console.error('Errore nella richiesta utente:', error);
+        alert('Errore di rete durante la creazione utente.');
+      }
+    });
+
+    // Gestisci invio form post
+    document.getElementById('postForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const res = await fetch('/api/contents', {
+        method: 'POST',
+        body: formData
+      });
+      if (res.ok) {
+        alert('✅ Post pubblicato!');
+        e.target.reset();
+        loadPosts();
+        loadPostsForCommentForm(); // Ricarica il dropdown dei post
+      } else {
+        alert('❌ Errore nella pubblicazione del post');
+      }
+    });
+
+    // Inizializza la pagina
+    loadUsers();
+    loadPosts();
+    loadPostsForCommentForm(); // Carica i post nel dropdown dei commenti
+
+    // Gestisci caricamento post con commenti
+    document.getElementById('loadWithCommentsBtn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/contents/with-comments');
+        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+        const posts = await res.json();
+        const list = document.getElementById('postsList');
+        list.innerHTML = '';
+        posts.forEach(p => {
+          const commentsHtml = p.commenti.length > 0
+            ? `<details><summary>💬 Commenti (${p.conteggioCommenti})</summary><ul>${p.commenti.map(c => `<li><b>${c.autore}:</b> ${c.testo}</li>`).join('')}</ul></details>`
+            : `<p> Nessun commento </p>`;
+          list.innerHTML += `
+            <div class="post">
+              <h3>${p.titolo}</h3>
+              <p>${p.contenuto}</p>
+              <small>Autore: ${p.autore[0]?.nome || 'Sconosciuto'}</small><br>
+              ${p.immagineUrl ? `<img src="${p.immagineUrl}" alt="Immagine del post">` : ''}
+              ${commentsHtml}
+            </div>
+          `;
+        });
+      } catch (error) {
+        console.error('Errore nel caricamento post con commenti:', error);
+        alert('Errore nel caricamento post con commenti. Controlla la console per dettagli.');
+      }
+    });
+  </script>
+</body>
+</html>
