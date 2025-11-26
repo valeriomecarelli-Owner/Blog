@@ -1,3 +1,4 @@
+// models/Content.js
 const mongoose = require('mongoose');
 
 const contentSchema = new mongoose.Schema({

@@ -1,0 +1,291 @@
+# swagger.yaml
+openapi: "3.0.0"
+info:
+  title: "Blog API"
+  version: "1.0.0"
+  description: "API per gestire utenti, contenuti e commenti del blog."
+servers:
+  - url: http://localhost:3001/api
+    description: Server locale
+
+paths:
+  /users:
+    post:
+      summary: Crea un nuovo utente
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+      responses:
+        "201":
+          description: Utente creato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        "400":
+          description: Dati non validi o email già esistente
+
+    get:
+      summary: Ottieni tutti gli utenti
+      tags: [Users]
+      responses:
+        "200":
+          description: Lista degli utenti
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+
+  /contents:
+    post:
+      summary: Crea un nuovo contenuto (con immagine opzionale)
+      tags: [Contents]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                titolo:
+                  type: string
+                  example: "Il mio primo post"
+                contenuto:
+                  type: string
+                  example: "Questo è il contenuto del post."
+                autoreId:
+                  type: string
+                  example: "60d4bfb4f1a4a82b6c0f1a2b"
+                immagine:
+                  type: string
+                  format: binary
+                  description: "File immagine opzionale (campo 'immagine')"
+              required: [titolo, contenuto, autoreId]
+      responses:
+        "201":
+          description: Contenuto creato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Content'
+        "400":
+          description: Dati mancanti o non validi
+
+    get:
+      summary: Ottieni tutti i contenuti
+      tags: [Contents]
+      responses:
+        "200":
+          description: Lista dei contenuti
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Content'
+
+    delete:
+      summary: Elimina un contenuto per ID
+      tags: [Contents]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: ID del contenuto da eliminare
+      responses:
+        "200":
+          description: Contenuto eliminato
+        "404":
+          description: Contenuto non trovato
+
+  /contents/with-comments:
+    get:
+      summary: Ottieni tutti i contenuti con commenti
+      tags: [Contents]
+      responses:
+        "200":
+          description: Lista dei contenuti con commenti
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContentWithComments'
+
+  /comments:
+    post:
+      summary: Crea un nuovo commento
+      tags: [Comments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+      responses:
+        "201":
+          description: Commento creato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        "400":
+          description: Dati mancanti o non validi
+
+  /contents/{contentId}/comments/{commentId}:
+      delete:
+        summary: Elimina un commento per ID
+        tags: [Comments]
+        parameters:
+          - name: contentId
+            in: path
+            required: true
+            schema:
+              type: string
+            description: ID del contenuto
+          - name: commentId
+            in: path
+            required: true
+            schema:
+              type: string
+            description: ID del commento da eliminare
+        responses:
+          "200":
+            description: Commento eliminato con successo
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    message:
+                      type: string
+                      example: "Commento eliminato con successo"
+          "404":
+            description: Commento non trovato
+          "500":
+            description: Errore del server
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60d4bfb4f1a4a82b6c0f1a2b"
+        nome:
+          type: string
+          example: "Mario Rossi"
+        email:
+          type: string
+          example: "mario@example.com"
+        dataIns:
+          type: string
+          format: date-time
+      required: [nome, email]
+
+    UserInput:
+      type: object
+      properties:
+        nome:
+          type: string
+          example: "Mario Rossi"
+        email:
+          type: string
+          example: "mario@example.com"
+      required: [nome, email]
+
+    Content:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60d4bfb4f1a4a82b6c0f1a3c"
+        titolo:
+          type: string
+          example: "Il mio primo post"
+        contenuto:
+          type: string
+          example: "Questo è il contenuto del post."
+        autoreId:
+          type: string
+          example: "60d4bfb4f1a4a82b6c0f1a2b"
+        immagineUrl:
+          type: string
+          example: "/uploads/12345.jpg"
+        dataIns:
+          type: string
+          format: date-time
+      required: [titolo, contenuto, autoreId]
+
+    ContentWithComments:
+      type: object
+      properties:
+        _id:
+          type: string
+        titolo:
+          type: string
+        contenuto:
+          type: string
+        autoreId:
+          type: string
+        immagineUrl:
+          type: string
+        dataIns:
+          type: string
+          format: date-time
+        commenti:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+      required: [titolo, contenuto, autoreId]
+
+    Comment:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "60d4bfb4f1a4a82b6c0f1a4d"
+        postId:
+          type: string
+          example: "60d4bfb4f1a4a82b6c0f1a3c"
+        autore:
+          type: string
+          example: "Mario Rossi"
+        testo:
+          type: string
+          example: "Bel post!"
+        data:
+          type: string
+          format: date-time
+      required: [postId, autore, testo]
+
+    CommentInput:
+      type: object
+      properties:
+        postId:
+          type: string
+          example: "60d4bfb4f1a4a82b6c0f1a3c"
+        autore:
+          type: string
+          example: "Mario Rossi"
+        testo:
+          type: string
+          example: "Ottimo articolo!"
+      required: [postId, autore, testo]
+
+tags:
+  - name: Users
+    description: Gestione utenti
+  - name: Contents
+    description: Gestione contenuti
+  - name: Comments
+    description: Gestione commenti

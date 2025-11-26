@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
-  <title>Blog con immagini</title>
+  <title>Blog</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; }
     .post { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
@@ -10,7 +10,7 @@
   </style>
 </head>
 <body>
-  <h1>📝 Blog con immagini</h1>
+  <h1>📝 Blog</h1>
 
   <!-- Form per creare utente -->
   <h2>👤 Aggiungi Utente</h2>
@@ -219,7 +219,8 @@
     loadPosts();
     loadPostsForCommentForm(); // Carica i post nel dropdown dei commenti
 
-    // Gestisci caricamento post con commenti
+    // Modifica la funzione di caricamento post con commenti per includere il pulsante elimina
+    document.getElementById('loadWithCommentsBtn').removeEventListener('click', async () => {});
     document.getElementById('loadWithCommentsBtn').addEventListener('click', async () => {
       try {
         const res = await fetch('/api/contents/with-comments');
@@ -229,7 +230,7 @@
         list.innerHTML = '';
         posts.forEach(p => {
           const commentsHtml = p.commenti.length > 0
-            ? `<details><summary>💬 Commenti (${p.conteggioCommenti})</summary><ul>${p.commenti.map(c => `<li><b>${c.autore}:</b> ${c.testo}</li>`).join('')}</ul></details>`
+            ? `<details><summary>💬 Commenti (${p.conteggioCommenti})</summary><ul>${p.commenti.map(c => `<li><b>${c.autore}:</b> ${c.testo} <button class="delete-comment-btn" data-comment-id="${c._id}">❌</button></li>`).join('')}</ul></details>`
             : `<p> Nessun commento </p>`;
           list.innerHTML += `
             <div class="post">
@@ -246,6 +247,28 @@
         alert('Errore nel caricamento post con commenti. Controlla la console per dettagli.');
       }
     });
+
+    // Gestisci eliminazione singolo commento
+     document.addEventListener('click', async (e) => {
+      if (e.target.classList.contains('delete-comment-btn')) {
+        const commentId = e.target.dataset.commentId;
+        if (!confirm('Sei sicuro di voler eliminare questo commento?')) return;
+        
+        try {
+          const res = await fetch(`/api/comments/${commentId}`, { method: 'DELETE' });
+          if (res.ok) {
+            alert('✅ Commento eliminato!');
+            document.getElementById('loadWithCommentsBtn').click(); // Ricarica i post con commenti
+          } else {
+            alert('❌ Errore nell\'eliminazione del commento');
+          }
+        } catch (error) {
+          console.error('Errore nell\'eliminazione del commento:', error);
+          alert('Errore di rete durante l\'eliminazione del commento.');
+        }
+      }
+    });
+
   </script>
 </body>
 </html>
